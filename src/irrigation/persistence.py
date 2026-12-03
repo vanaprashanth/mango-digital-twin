@@ -41,12 +41,14 @@ configs/config.yaml:
     irrigation_persistence_mode: "local_csv"   # local_csv | github_csv | database
 
 GitHub credentials (only relevant if irrigation_persistence_mode is set to
-"github_csv"), preferred as environment variables / Streamlit secrets:
-    GITHUB_TOKEN   — personal access token with repo contents write scope
-    GITHUB_REPO    — "<owner>/<repo>", e.g. "vanaprashanth/mango-digital-twin"
+"github_csv" AND event entry is explicitly enabled with
+MANGOTWIN_ENABLE_EVENT_ENTRY=1 in a trusted local environment):
+    GITHUB_TOKEN   — environment variable / Streamlit secret ONLY. A token in
+                     configs/config.yaml is NEVER read (it would be committed
+                     to a public repository); a config `github.token` value is
+                     ignored and reported via `config_token_ignored`.
+    GITHUB_REPO    — "<owner>/<repo>" (env var, or `github.repo` in config)
     GITHUB_BRANCH  — target branch (optional, defaults to "master")
-Or equivalently a `github: {token: ..., repo: ..., branch: ...}` section in
-config — env vars always take priority.
 
 PUBLIC FUNCTIONS
 -----------------
@@ -60,6 +62,8 @@ from __future__ import annotations
 
 import os
 from typing import Any, Mapping, Optional
+
+from src.irrigation.event_guard import event_entry_enabled
 
 # ---------------------------------------------------------------------------
 # Supported modes
@@ -84,12 +88,11 @@ _EXPLANATIONS = {
         "not persist across an app restart or redeploy."
     ),
     "github_csv": (
-        "GitHub-backed CSV mode (planned, NOT yet implemented). New irrigation "
-        "events would be committed directly to this repository's CSV file via "
-        "the GitHub API, giving durable, versioned, redeploy-safe storage while "
-        "keeping the data in a plain, auditable CSV. Requires GITHUB_TOKEN and "
-        "GITHUB_REPO to be configured; remains disabled until both are present. "
-        "No GitHub API calls are made by this prototype yet."
+        "GitHub-backed CSV mode (implemented, off by default). New irrigation "
+        "events are committed to this repository's CSV file via the GitHub API. "
+        "Disabled unless MANGOTWIN_ENABLE_EVENT_ENTRY=1 is set in a trusted "
+        "local environment, and it also requires the GITHUB_TOKEN environment "
+        "variable (never a config-file token) and GITHUB_REPO."
     ),
     "database": (
         "Database mode (planned, NOT yet implemented). Irrigation events would "
@@ -141,6 +144,14 @@ def _raw_dict(config: Any) -> Mapping[str, Any]:
     return {}
 
 
+def _env_token() -> Optional[str]:
+    """The token from the environment only (never from configuration), or None."""
+    value = os.environ.get(_GITHUB_TOKEN_ENV_VAR)
+    if not isinstance(value, str):
+        return None
+    return value.strip() or None
+
+
 # ---------------------------------------------------------------------------
 # Public functions
 # ---------------------------------------------------------------------------
@@ -174,8 +185,8 @@ def is_github_persistence_enabled(config_or_env: Optional[Any] = None) -> bool:
 
     Returns True only if ALL of the following hold:
       1. get_irrigation_persistence_mode(config_or_env) == "github_csv"
-      2. A GitHub token is available (env var GITHUB_TOKEN, or a
-         config["github"]["token"] value)
+      2. A GitHub token is available in the GITHUB_TOKEN environment
+         variable (a config-file token is never used)
       3. A target repo is configured (env var GITHUB_REPO, or a
          config["github"]["repo"] value)
 
@@ -196,7 +207,7 @@ def is_github_persistence_enabled(config_or_env: Optional[Any] = None) -> bool:
     if not isinstance(github_cfg, Mapping):
         github_cfg = {}
 
-    token = os.environ.get(_GITHUB_TOKEN_ENV_VAR) or github_cfg.get("token")
+    token = _env_token()
     repo = os.environ.get(_GITHUB_REPO_ENV_VAR) or github_cfg.get("repo")
 
     return bool(token) and bool(repo)
@@ -207,9 +218,8 @@ def get_github_persistence_settings(config: Any = None) -> dict:
     Collect GitHub-backed persistence settings for display and for wiring
     into src.irrigation.github_persistence.append_irrigation_event_github.
 
-    Reads (env vars take priority over config, so Streamlit Cloud secrets
-    always win over any local config file value):
-      - GITHUB_TOKEN   / config["github"]["token"]
+    Reads:
+      - GITHUB_TOKEN   environment variable ONLY (a config-file token is ignored)
       - GITHUB_REPO    / config["github"]["repo"]     e.g. "owner/repo"
       - GITHUB_BRANCH  / config["github"]["branch"]   default "master"
       - irrigation_events_csv path from config["paths"], defaulting to
@@ -218,7 +228,7 @@ def get_github_persistence_settings(config: Any = None) -> dict:
     IMPORTANT: the returned dict's "token" value is intentionally omitted —
     only `token_present` (a bool) is reported, so callers displaying this
     dict (e.g. in the dashboard) can never accidentally leak the token.
-    The actual token value must be re-read from the environment/config by
+    The actual token value must be re-read from the environment by
     the caller only at the point it is passed to
     append_irrigation_event_github, and must never be logged or displayed.
 
@@ -231,6 +241,10 @@ def get_github_persistence_settings(config: Any = None) -> dict:
         csv_path      : str          (repo-relative path to the irrigation CSV)
         enabled       : bool         (True only if mode is "github_csv" AND
                                        both a token and repo are present)
+        entry_enabled : bool         (MANGOTWIN_ENABLE_EVENT_ENTRY=1; writes
+                                       are impossible while this is False)
+        config_token_ignored : bool  (a token was found in the config file and
+                                       deliberately ignored)
 
     Never raises.
     """
@@ -239,7 +253,8 @@ def get_github_persistence_settings(config: Any = None) -> dict:
     if not isinstance(github_cfg, Mapping):
         github_cfg = {}
 
-    token = os.environ.get(_GITHUB_TOKEN_ENV_VAR) or github_cfg.get("token")
+    token = _env_token()
+    config_token_ignored = bool(github_cfg.get("token"))
     repo = os.environ.get(_GITHUB_REPO_ENV_VAR) or github_cfg.get("repo")
     branch = (
         os.environ.get(_GITHUB_BRANCH_ENV_VAR)
@@ -265,26 +280,28 @@ def get_github_persistence_settings(config: Any = None) -> dict:
         "token_present": token_present,
         "csv_path": csv_path,
         "enabled": mode == "github_csv" and token_present and repo_present,
+        "entry_enabled": event_entry_enabled(),
+        "config_token_ignored": config_token_ignored,
     }
 
 
 def get_github_token(config: Any = None) -> Optional[str]:
     """
-    Return the raw GitHub token to use for an authenticated API call, or
-    None if not configured.
+    Return the raw GitHub token for an authenticated API call, or None.
 
-    Deliberately kept SEPARATE from get_github_persistence_settings() so
-    that dict is always safe to display or log (it only reports
-    `token_present`, a bool). This function returns the real secret and
-    must only be called immediately before passing it to
-    append_irrigation_event_github — callers must never print, log, cache
-    for display, or otherwise surface the returned value.
+    The token is read ONLY from the GITHUB_TOKEN environment variable (never
+    from configuration), and ONLY when event entry has been explicitly
+    enabled (MANGOTWIN_ENABLE_EVENT_ENTRY=1). On a read-only deployment the
+    token is therefore never handed to any code path, even if present.
+
+    Deliberately kept SEPARATE from get_github_persistence_settings() so that
+    dict is always safe to display or log. `config` is accepted for backward
+    compatibility and ignored. Callers must never print, log or display the
+    returned value.
     """
-    raw = _raw_dict(config)
-    github_cfg = raw.get("github") if isinstance(raw, Mapping) else None
-    if not isinstance(github_cfg, Mapping):
-        github_cfg = {}
-    return os.environ.get(_GITHUB_TOKEN_ENV_VAR) or github_cfg.get("token")
+    if not event_entry_enabled():
+        return None
+    return _env_token()
 
 
 def explain_persistence_mode(mode: str) -> str:

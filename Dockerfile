@@ -21,9 +21,11 @@
 
 FROM python:3.11-slim
 
-# Keeps Python from buffering stdout/stderr (useful for container logs)
+# Keeps Python from buffering stdout/stderr (useful for container logs) and
+# fails closed on irrigation-event writes in the public dashboard image.
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    MANGOTWIN_FORCE_READ_ONLY=1
 
 WORKDIR /app
 

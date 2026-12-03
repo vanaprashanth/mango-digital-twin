@@ -22,6 +22,10 @@ explicitly with credentials.
 
 SAFETY
 ------
+  - Disabled unless MANGOTWIN_ENABLE_EVENT_ENTRY=1 (src/irrigation/event_guard.py):
+    the check is the first statement of append_irrigation_event_github.
+  - All fields and the target (repo, branch, a .csv directly under
+    data/manual/) are validated server-side before any network call.
   - Only ever touches the single CSV file at `csv_path` in the target repo.
     Never reads or writes any other path.
   - Uses the same date/irrigation_mm validation rules as the local CSV path
@@ -56,6 +60,7 @@ from typing import Any, Optional
 
 import requests
 
+from src.irrigation import event_guard as _guard
 from src.irrigation.load_irrigation_events import _SCHEMA_COLS, validate_new_event
 
 _GITHUB_API_BASE = "https://api.github.com"
@@ -81,9 +86,9 @@ def build_irrigation_event_row(
     return [
         parsed_date.strftime("%Y-%m-%d"),
         mm_value,
-        str(method).strip(),
-        str(source).strip(),
-        str(notes).strip(),
+        _guard.validate_method(method),
+        _guard.validate_source(source),
+        _guard.sanitize_notes(notes),
     ]
 
 
@@ -102,12 +107,12 @@ def _rows_to_csv_text(rows: list) -> str:
     return buf.getvalue()
 
 
-def _safe_error(message: str) -> dict:
-    """Build a failure result dict. Never include the token or raw exception repr."""
+def _safe_error(message: str, token: Optional[str] = None) -> dict:
+    """Build a failure result dict. Never includes the token (redacted) or a raw exception repr."""
     return {
         "success": False,
         "mode": "github_csv",
-        "message": message,
+        "message": _guard.redact(message, token),
         "commit_url": None,
     }
 
@@ -153,11 +158,18 @@ def append_irrigation_event_github(
 
     Raises
     ------
+    EventEntryDisabled
+        Unless MANGOTWIN_ENABLE_EVENT_ENTRY=1 is set. Checked first, before
+        validation and before any network call (the dashboard is read-only
+        by default).
     ValueError
         If `event["date"]` or `event["irrigation_mm"]` are invalid. This is
         raised (not returned as a failure dict) BEFORE any network call, so
         callers can distinguish "bad input" from "GitHub/network problem".
     """
+    # ── Access control FIRST: no validation side effects, no network, nothing else runs while disabled ──
+    _guard.require_event_entry_enabled()
+
     # ── Validate input before any network call ──────────────────────────
     new_row = build_irrigation_event_row(
         date=event.get("date"),
@@ -166,18 +178,13 @@ def append_irrigation_event_github(
         source=event.get("source", ""),
         notes=event.get("notes", ""),
     )
-
-    if not repo or "/" not in repo:
-        return _safe_error(
-            f"Invalid repo '{repo}'. Expected the format '<owner>/<repo>' "
-            "(e.g. 'vanaprashanth/mango-digital-twin')."
-        )
-    if not branch:
-        return _safe_error("No branch specified.")
+    commit_message = _guard.validate_commit_message(commit_message)
+    try:
+        repo, branch, csv_path = _guard.check_repo_target(repo, branch, csv_path)
+    except ValueError as exc:
+        return _safe_error(str(exc), token)
     if not token:
         return _safe_error("No GitHub token provided.")
-    if not csv_path:
-        return _safe_error("No csv_path specified.")
 
     contents_url = f"{_GITHUB_API_BASE}/repos/{repo}/contents/{csv_path}"
     headers = {
@@ -186,6 +193,15 @@ def append_irrigation_event_github(
         "X-GitHub-Api-Version": "2022-11-28",
     }
 
+    try:
+        return _commit_row(contents_url, headers, branch, repo, new_row, commit_message, token)
+    except Exception as exc:  # noqa: BLE001 - never let any error text (which could echo a header) escape
+        return _safe_error(f"Unexpected error while saving to GitHub ({type(exc).__name__}).", token)
+
+
+def _commit_row(contents_url: str, headers: dict, branch: str, repo: str, new_row: list,
+                commit_message: Optional[str], token: str) -> dict:
+    """Fetch the CSV, append one row, commit it. Returns a result dict; error text never contains the token."""
     # ── Fetch current file (if it exists) ───────────────────────────────
     try:
         get_resp = requests.get(
@@ -195,7 +211,7 @@ def append_irrigation_event_github(
             timeout=_REQUEST_TIMEOUT_S,
         )
     except requests.exceptions.RequestException as exc:
-        return _safe_error(f"Network error while fetching current CSV from GitHub: {type(exc).__name__}")
+        return _safe_error(f"Network error while fetching current CSV from GitHub: {type(exc).__name__}", token)
 
     existing_sha: Optional[str] = None
     if get_resp.status_code == 200:
@@ -206,8 +222,7 @@ def append_irrigation_event_github(
             decoded = base64.b64decode(encoded_content.encode("ascii")).decode("utf-8")
             rows = _csv_text_to_rows(decoded)
         except Exception as exc:
-            return _safe_error(f"Could not decode existing CSV content from GitHub: {type(exc).__name__}")
-
+            return _safe_error(f"Could not decode existing CSV content from GitHub: {type(exc).__name__}", token)
         # Ensure a header exists; if the file is empty or malformed, start fresh with the schema header.
         if not rows or rows[0] != _SCHEMA_COLS:
             if not rows:
@@ -221,7 +236,8 @@ def append_irrigation_event_github(
     else:
         return _safe_error(
             f"GitHub API error fetching CSV (HTTP {get_resp.status_code}). "
-            "Check that the repo, branch, and token permissions are correct."
+            "Check that the repo, branch, and token permissions are correct.",
+            token,
         )
 
     # ── Append exactly one new row, preserving all existing rows ────────
@@ -248,12 +264,13 @@ def append_irrigation_event_github(
             timeout=_REQUEST_TIMEOUT_S,
         )
     except requests.exceptions.RequestException as exc:
-        return _safe_error(f"Network error while committing updated CSV to GitHub: {type(exc).__name__}")
+        return _safe_error(f"Network error while committing updated CSV to GitHub: {type(exc).__name__}", token)
 
     if put_resp.status_code not in (200, 201):
         return _safe_error(
             f"GitHub API error committing CSV (HTTP {put_resp.status_code}). "
-            "Check that the repo, branch, and token permissions are correct."
+            "Check that the repo, branch, and token permissions are correct.",
+            token,
         )
 
     try:

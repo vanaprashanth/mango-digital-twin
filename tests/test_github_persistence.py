@@ -54,6 +54,12 @@ _FAKE_BRANCH = "master"
 _FAKE_CSV_PATH = "data/manual/muthukur_irrigation_events.csv"
 
 
+@pytest.fixture(autouse=True)
+def _event_entry_enabled(monkeypatch):
+    """Event entry is read-only by default; these tests exercise the (mocked) GitHub writer, so they opt in."""
+    monkeypatch.setenv("MANGOTWIN_ENABLE_EVENT_ENTRY", "1")
+
+
 def _b64(text: str) -> str:
     return base64.b64encode(text.encode("utf-8")).decode("ascii")
 
