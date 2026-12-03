@@ -36,6 +36,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.irrigation import event_guard as _guard
+
 _SCHEMA_COLS = ["date", "irrigation_mm", "method", "source", "notes"]
 _TEXT_COLS = ["method", "source", "notes"]
 
@@ -132,18 +134,17 @@ def load_irrigation_events(path: "Path | str") -> pd.DataFrame:
 def validate_new_event(
     date: "dt.date | dt.datetime | str",
     irrigation_mm: float,
+    today: "dt.date | None" = None,
 ) -> "tuple[pd.Timestamp, float]":
     """
-    Shared validation for a single new irrigation event, used by both the
-    local CSV append path (append_irrigation_event, below) and the optional
-    GitHub-backed writeback path (src/irrigation/github_persistence.py), so
-    both persistence modes reject the same invalid input in the same way.
+    Server-side validation for a NEW irrigation event, shared by the local CSV append path and the GitHub
+    writeback path (src/irrigation/github_persistence.py). Historical rows already in the CSV are not
+    re-validated here; the loader's own tolerant cleaning is unchanged.
 
-    Validation
-    ----------
-    - `date` must be a valid date (a `date`/`datetime` object, or a string
-      parseable by `pd.to_datetime`).
-    - `irrigation_mm` must be numeric and >= 0.
+    Rules (see src/irrigation/event_guard.py)
+    -----------------------------------------
+    - `date`: a real date (date/datetime or ISO YYYY-MM-DD text) from 2025-01-01 to tomorrow (UTC).
+    - `irrigation_mm`: finite, between 0.1 and 200 mm (NaN, inf, negative, zero and huge values are rejected).
 
     Returns
     -------
@@ -152,24 +153,9 @@ def validate_new_event(
     Raises
     ------
     ValueError
-        If `date` cannot be parsed, or `irrigation_mm` is not numeric or is
-        negative.
+        If the date or amount is not acceptable.
     """
-    try:
-        parsed_date = pd.to_datetime(date)
-        if pd.isna(parsed_date):
-            raise ValueError
-    except Exception as exc:
-        raise ValueError(f"Invalid date: {date!r}") from exc
-
-    try:
-        mm_value = float(irrigation_mm)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"irrigation_mm must be numeric, got {irrigation_mm!r}") from exc
-    if mm_value < 0:
-        raise ValueError(f"irrigation_mm must be >= 0, got {mm_value}")
-
-    return parsed_date, mm_value
+    return pd.Timestamp(_guard.validate_event_date(date, today)), _guard.validate_event_mm(irrigation_mm)
 
 
 def append_irrigation_event(
@@ -192,11 +178,16 @@ def append_irrigation_event(
       - Appends a single row without reading, rewriting, or reordering any
         existing rows — existing data can never be corrupted by a call here.
 
-    Validation
-    ----------
-    - `irrigation_mm` must be numeric and >= 0. Raises ValueError otherwise.
-    - `date` must be a valid date (a `date`/`datetime` object, or a string
-      parseable by `pd.to_datetime`). Raises ValueError otherwise.
+    Access control and validation (all server-side, in this function)
+    -----------------------------------------------------------------
+    - Raises EventEntryDisabled unless MANGOTWIN_ENABLE_EVENT_ENTRY=1 is set
+      (the dashboard is read-only by default). Checked FIRST, before anything
+      else, so no caller can write while entry is disabled.
+    - `irrigation_mm`, `date`, `method`, `source`, `notes` are validated by
+      src/irrigation/event_guard.py (finite and realistic amount, real date
+      in a sensible window, approved method/source, single-line safe notes).
+    - `path` must be a .csv file directly inside data/manual/ (and not a
+      symlink).
 
     Parameters
     ----------
@@ -215,13 +206,18 @@ def append_irrigation_event(
 
     Raises
     ------
+    EventEntryDisabled
+        If event entry has not been explicitly enabled.
     ValueError
-        If `date` cannot be parsed, or `irrigation_mm` is not numeric or is
-        negative.
+        If any field or the path is not acceptable.
     """
+    _guard.require_event_entry_enabled()
     parsed_date, mm_value = validate_new_event(date, irrigation_mm)
+    method = _guard.validate_method(method)
+    source = _guard.validate_source(source)
+    notes = _guard.sanitize_notes(notes)
 
-    path = Path(path)
+    path = _guard.check_local_csv_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
     file_exists = path.exists() and path.stat().st_size > 0
@@ -245,9 +241,9 @@ def append_irrigation_event(
             [
                 parsed_date.strftime("%Y-%m-%d"),
                 mm_value,
-                str(method).strip(),
-                str(source).strip(),
-                str(notes).strip(),
+                method,
+                source,
+                notes,
             ]
         )
 

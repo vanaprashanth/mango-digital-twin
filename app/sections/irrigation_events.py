@@ -8,9 +8,24 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from app.sections.freshness import show_freshness_indicator
+from src.irrigation.event_guard import (
+    APPROVED_METHODS,
+    ENABLE_ENV,
+    MAX_EVENT_MM,
+    MAX_NOTES_CHARS,
+    MIN_EVENT_MM,
+    EventEntryDisabled,
+    event_entry_enabled,
+)
 from src.irrigation.load_irrigation_events import append_irrigation_event
 
-_METHOD_OPTIONS = ["drip", "sprinkler", "flood", "manual", "other"]
+_METHOD_OPTIONS = list(APPROVED_METHODS)
+
+_READ_ONLY_NOTICE = (
+    "🔒 **Read-only dashboard.** Recording irrigation events from this page is disabled. "
+    f"To record an event, run the dashboard locally in a trusted environment with `{ENABLE_ENV}=1`, "
+    "or edit `data/manual/muthukur_irrigation_events.csv` directly and re-run the pipeline."
+)
 
 _RERUN_PIPELINE_HINT = (
     "Run python main.py --skip-soil-fetch to apply irrigation events to the water balance."
@@ -148,6 +163,10 @@ def _render_persistence_status() -> None:
     except Exception:
         mode, label, github_settings = "local_csv", "Local CSV", {"enabled": False}
 
+    if not event_entry_enabled():
+        st.caption("🔒 Read-only: event entry is disabled on this deployment.")
+        return
+
     st.caption(f"📌 Current persistence mode: **{label}**")
 
     if mode == "local_csv":
@@ -171,6 +190,9 @@ def _handle_local_save(
     notes: str,
 ) -> bool:
     """Save via the local CSV append path (unchanged local_csv behavior)."""
+    if not event_entry_enabled():
+        st.error(_READ_ONLY_NOTICE)
+        return False
     try:
         append_irrigation_event(
             path=csv_path,
@@ -180,11 +202,14 @@ def _handle_local_save(
             source="user_dashboard",
             notes=notes,
         )
+    except EventEntryDisabled:
+        st.error(_READ_ONLY_NOTICE)
+        return False
     except ValueError as exc:
         st.error(f"Could not save irrigation event: {exc}")
         return False
     except Exception as exc:
-        st.error(f"Unexpected error saving irrigation event: {exc}")
+        st.error(f"Unexpected error saving irrigation event ({type(exc).__name__}). No data was written.")
         return False
 
     st.success(
@@ -218,6 +243,9 @@ def _handle_github_save(
     remotely for this submission — the user sees a clear error rather than
     silently losing the event.
     """
+    if not event_entry_enabled():
+        st.error(_READ_ONLY_NOTICE)
+        return False
     try:
         from src.irrigation.github_persistence import append_irrigation_event_github
         from src.irrigation.persistence import get_github_token
@@ -253,6 +281,9 @@ def _handle_github_save(
             csv_path=github_settings["csv_path"],
             event=event,
         )
+    except EventEntryDisabled:
+        st.error(_READ_ONLY_NOTICE)
+        return False
     except ValueError as exc:
         st.error(f"Could not save irrigation event: {exc}")
         return False
@@ -290,6 +321,12 @@ def _render_add_event_form(csv_path: "Path | str") -> bool:
     """
     st.subheader("Record a New Irrigation Event")
 
+    if not event_entry_enabled():
+        # Read-only by default: the form is not rendered at all. The persistence functions enforce the same
+        # restriction independently, so this is a UI courtesy, not the security boundary.
+        st.info(_READ_ONLY_NOTICE)
+        return False
+
     with st.form("add_irrigation_event_form", clear_on_submit=True):
         form_col1, form_col2, form_col3 = st.columns(3)
 
@@ -303,11 +340,11 @@ def _render_add_event_form(csv_path: "Path | str") -> bool:
         with form_col2:
             irrigation_mm = st.number_input(
                 "Irrigation amount (mm)",
-                min_value=0.0,
-                max_value=500.0,
+                min_value=float(MIN_EVENT_MM),
+                max_value=float(MAX_EVENT_MM),
                 value=20.0,
                 step=5.0,
-                help="Amount of water applied, in mm. Must be zero or greater.",
+                help=f"Amount of water applied, in mm ({MIN_EVENT_MM:g}-{MAX_EVENT_MM:g}).",
             )
 
         with form_col3:
@@ -321,7 +358,7 @@ def _render_add_event_form(csv_path: "Path | str") -> bool:
         notes = st.text_area(
             "Notes (optional)",
             value="",
-            max_chars=300,
+            max_chars=MAX_NOTES_CHARS,
             help="Any additional context about this irrigation event.",
         )
 
@@ -341,8 +378,8 @@ def _render_add_event_form(csv_path: "Path | str") -> bool:
         st.error("Irrigation amount must be numeric.")
         return False
 
-    if mm_value < 0:
-        st.error("Irrigation amount must be zero or greater.")
+    if not (MIN_EVENT_MM <= mm_value <= MAX_EVENT_MM):
+        st.error(f"Irrigation amount must be between {MIN_EVENT_MM:g} and {MAX_EVENT_MM:g} mm.")
         return False
 
     # ── Determine persistence mode ──────────────────────────────────────

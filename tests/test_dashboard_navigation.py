@@ -147,8 +147,13 @@ def test_page_selection_persists_across_reruns():
 
 
 @pytestmark_data
-def test_irrigation_form_widgets_preserve_page_state():
-    """Interacting with widgets on the Irrigation Events page must not bounce navigation."""
+def test_irrigation_form_widgets_preserve_page_state(monkeypatch):
+    """Interacting with widgets on the Irrigation Events page must not bounce navigation.
+
+    The form is hidden on the (read-only by default) dashboard, so this test enables event entry explicitly;
+    nothing is submitted.
+    """
+    monkeypatch.setenv("MANGOTWIN_ENABLE_EVENT_ENTRY", "1")
     at = _click(_app(), "Irrigation Events")
     widgets = list(at.number_input) + list(at.date_input) + list(at.selectbox)
     assert widgets, "irrigation events page exposes input widgets"

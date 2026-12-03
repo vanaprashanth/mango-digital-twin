@@ -106,14 +106,15 @@ def test_github_enabled_with_env_credentials(monkeypatch):
     assert is_github_persistence_enabled({"irrigation_persistence_mode": "github_csv"}) is True
 
 
-def test_github_enabled_with_config_provided_credentials(monkeypatch):
+def test_github_not_enabled_by_a_config_file_token(monkeypatch):
+    """Security hardening: a token in configuration is never used (it would be committed to a public repo)."""
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     monkeypatch.delenv("GITHUB_REPO", raising=False)
     cfg = {
         "irrigation_persistence_mode": "github_csv",
         "github": {"token": "cfg-token", "repo": "someuser/somerepo"},
     }
-    assert is_github_persistence_enabled(cfg) is True
+    assert is_github_persistence_enabled(cfg) is False
 
 
 def test_github_disabled_when_mode_is_database(monkeypatch):

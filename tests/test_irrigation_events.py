@@ -39,7 +39,16 @@ from src.irrigation.load_irrigation_events import (
     append_irrigation_event,
     load_irrigation_events,
 )
+from src.irrigation import event_guard
 from src.water_balance.fao56_water_balance import compute_water_balance, compute_et0
+
+
+@pytest.fixture(autouse=True)
+def _event_entry_enabled_in_a_temp_directory(monkeypatch, tmp_path):
+    """Event entry is read-only by default. These tests exercise the writer itself, so they opt in explicitly and
+    point the permitted location at the test's temp directory (the real data/manual is never touched)."""
+    monkeypatch.setenv(event_guard.ENABLE_ENV, "1")
+    monkeypatch.setattr(event_guard, "ALLOWED_LOCAL_EVENTS_DIR", tmp_path)
 
 
 # ---------------------------------------------------------------------------
