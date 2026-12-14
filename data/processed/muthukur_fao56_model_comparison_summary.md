@@ -13,9 +13,9 @@ The two CSVs above are joined on `date` (inner join — only dates present in bo
 
 ## Key Findings
 
-- Matched days compared: **707**
-- Date range: **2025-01-01** to **2026-12-08**
-- Mean ETc difference (phenology - constant): **-0.063 mm/day**
+- Matched days compared: **708**
+- Date range: **2025-01-01** to **2026-12-09**
+- Mean ETc difference (phenology - constant): **-0.064 mm/day**
 - Mean absolute ETc difference: **0.557 mm/day**
 - Largest single-day ETc difference: **+1.328 mm/day** on **2026-04-27**
 - Days where the Low/Medium/High water-stress label changed: **5.9%** of matched days
@@ -34,7 +34,7 @@ The two CSVs above are joined on `date` (inner join — only dates present in bo
 
 | Mango stage | Days | Avg ETc difference (mm/day) | Days stress level changed |
 |---|---|---|---|
-| Flower induction / pre-flowering | 161 | -0.312 | 7 |
+| Flower induction / pre-flowering | 162 | -0.312 | 7 |
 | Flowering | 92 | +0.000 | 13 |
 | Fruit development | 122 | +1.026 | 0 |
 | Fruit set | 56 | +0.587 | 0 |
