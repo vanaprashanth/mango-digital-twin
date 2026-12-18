@@ -1,15 +1,15 @@
 date,temperature_max_c,temperature_min_c,temperature_avg_c,precipitation_mm,rainfall_mm,relative_humidity_percent,solar_radiation_mj_m2,wind_speed_max_kmh,et0_mm,rainfall_3day_mm,rainfall_7day_mm,irrigation_risk_score,heat_stress_risk_score,disease_risk_score,irrigation_risk_level,heat_stress_risk_level,disease_risk_level,soil_irrigation_factor,soil_adjusted_irrigation_risk_score,soil_adjusted_irrigation_risk_level,data_source
-2026-12-10,26.6,14.9,20.2,0.0,0.0,77,20.15,13.8,3.98,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
 2026-12-11,27.2,15.1,20.6,0.0,0.0,76,19.59,13.0,4.02,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
 2026-12-12,26.9,15.0,20.5,0.0,0.0,74,20.91,11.6,4.14,0.0,0.0,0.45,0.0,0.3,Medium,Low,Low,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
 2026-12-13,27.3,16.8,21.8,0.0,0.0,79,19.24,12.3,3.81,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
 2026-12-14,29.8,19.3,23.7,0.0,0.0,75,19.12,14.0,4.13,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
 2026-12-15,29.6,20.2,24.2,0.0,0.0,74,18.0,14.9,4.04,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
 2026-12-16,27.8,18.6,22.4,0.0,0.0,75,19.3,11.0,3.95,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
-2026-12-17,27.7,16.3,21.6,0.0,0.0,73,21.07,11.8,4.3,0.0,0.0,0.45,0.0,0.3,Medium,Low,Low,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
-2026-12-18,27.7,17.1,21.8,0.0,0.0,73,18.82,13.8,3.96,0.0,0.0,0.45,0.0,0.3,Medium,Low,Low,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
-2026-12-19,26.8,16.7,21.3,0.0,0.0,73,19.24,14.1,4.12,0.0,0.0,0.45,0.0,0.3,Medium,Low,Low,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
-2026-12-20,26.7,16.5,21.0,0.0,0.0,77,17.32,15.0,3.73,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
-2026-12-21,26.7,17.6,21.4,0.0,0.0,77,19.44,14.3,4.0,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
-2026-12-22,25.6,16.8,20.8,0.0,0.0,76,18.08,14.9,3.72,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
-2026-12-23,26.6,15.7,20.8,0.0,0.0,75,19.83,13.6,4.02,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
+2026-12-17,27.8,16.3,21.7,0.0,0.0,71,21.06,9.7,4.29,0.0,0.0,0.45,0.0,0.3,Medium,Low,Low,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
+2026-12-18,27.4,17.1,21.6,0.0,0.0,74,19.4,12.6,4.01,0.0,0.0,0.45,0.0,0.3,Medium,Low,Low,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
+2026-12-19,27.4,17.1,22.1,0.0,0.0,70,20.44,15.6,4.43,0.0,0.0,0.45,0.0,0.3,Medium,Low,Low,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
+2026-12-20,27.1,18.0,21.7,0.0,0.0,76,16.82,16.6,3.69,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
+2026-12-21,26.8,17.6,21.5,0.0,0.0,75,19.76,14.2,4.1,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
+2026-12-22,25.7,16.6,20.8,0.0,0.0,75,15.26,13.6,3.36,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
+2026-12-23,25.8,15.4,20.6,0.0,0.0,75,17.1,13.2,3.61,0.0,0.0,0.45,0.0,0.44999999999999996,Medium,Low,Medium,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
+2026-12-24,27.1,16.6,21.4,0.0,0.0,74,17.56,15.5,3.82,0.0,0.0,0.45,0.0,0.3,Medium,Low,Low,0.8932666666666667,0.40197,Medium,Open-Meteo Forecast
