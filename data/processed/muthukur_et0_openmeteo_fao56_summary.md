@@ -1,21 +1,21 @@
 # ET0 Comparison: Open-Meteo vs FAO-56 Penman-Monteith
 
-*Generated: 2026-12-23T09:00:32*
+*Generated: 2026-12-24T09:12:56*
 
 ## Summary
 
 | Metric | Value |
 |--------|-------|
-| Matched days | 2 |
-| Date range | 2026-12-16 to 2026-12-17 |
-| Open-Meteo date coverage | 2026-12-16 to 2026-12-29 |
-| FAO-56 date coverage | 2025-01-01 to 2026-12-17 |
-| Mean Open-Meteo ET0 | 4.120 mm/day |
-| Mean FAO-56 ET0 | 3.298 mm/day |
-| Mean difference (Open-Meteo − FAO-56) | 0.822 mm/day |
-| Mean absolute difference | 0.822 mm/day |
-| Max absolute difference | 0.925 mm/day |
-
+| Matched days | 3 |
+| Date range | 2026-12-17 to 2026-12-19 |
+| Open-Meteo date coverage | 2026-12-17 to 2026-12-30 |
+| FAO-56 date coverage | 2025-01-01 to 2026-12-19 |
+| Mean Open-Meteo ET0 | 4.160 mm/day |
+| Mean FAO-56 ET0 | 3.244 mm/day |
+| Mean difference (Open-Meteo − FAO-56) | 0.916 mm/day |
+| Mean absolute difference | 0.916 mm/day |
+| Max absolute difference | 0.957 mm/day |
+| Pearson correlation | 0.967 |
 
 ## Interpretation
 
