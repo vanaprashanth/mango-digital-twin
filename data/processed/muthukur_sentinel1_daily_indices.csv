@@ -117,3 +117,4 @@ date,vv_mean,vh_mean,vv_vh_ratio_mean,orbit_pass,scene_count,latitude,longitude,
 2026-12-08,-11.058553233031102,-17.883283420532,6.824730187500897,DESCENDING,1,13.294219,78.624294,500,High backscatter (rougher surface or wet soil),Higher volume scattering (denser canopy or wet conditions)
 2026-12-15,-12.330133046728049,-18.839448228645264,6.509315181917215,DESCENDING,1,13.294219,78.624294,500,Moderate backscatter,Moderate volume scattering
 2026-12-27,-12.407355662529827,-19.192068882049906,6.7847132195200786,DESCENDING,1,13.294219,78.624294,500,Moderate backscatter,Moderate volume scattering
+2027-01-01,-11.587997460227891,-19.058603786267483,7.470606326039592,DESCENDING,1,13.294219,78.624294,500,High backscatter (rougher surface or wet soil),Moderate volume scattering
